@@ -21,6 +21,8 @@ uv run build.py
 - 引数は空白区切り。`"..."` で囲むと空白を含められる (例: `fg red "a b" c`)。
 - `!!` で直前のコマンドを繰り返す。
 
+PERSONAL.XLSB を開くと、`Ctrl+W` を無効にする (誤ってウィンドウを閉じないように。押すとステータスバーに知らせる。閉じるときは `Ctrl+F4`)。[`mKeys.bas`](src/mKeys.bas)
+
 ## コマンド
 
 各コマンドの詳しい使い方は、ソースの先頭コメント (NAME / SYNOPSIS / DESCRIPTION) に書いてある。
