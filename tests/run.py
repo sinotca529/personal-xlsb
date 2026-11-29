@@ -88,33 +88,58 @@ def parse_report(report):
     return results, summary
 
 
-def check_tb_borders(book):
-    """tb が引いた罫線を UNO 側から検証する。
+def check_mt_borders(book):
+    """mt が引いた罫線を UNO 側から検証する (表は tests/vba/Test_mMisc.bas を参照)。
 
     VBA 互換層の Borders(...).LineStyle は読み戻しが機能しないため、
-    LibreOffice のセル属性 (TopBorder / BottomBorder) を直接見る。
-    LibreOffice が再現しない部分 (破線の線種・Union への一括適用など) には
-    踏み込まず、確実に再現される「外枠が引かれたか」だけを確認する。
+    LibreOffice のセル属性 (TopBorder / LeftBorder など) を直接見る。
+    LibreOffice は複数の領域からなる範囲に罫線を一度に引くと最初の領域にしか引かないので、
+    行の区切りは各範囲の最初の領域 (E3 と C4) だけを見る。どこに引くかは
+    Test_mMisc.bas が TableSeparators のアドレスで確かめる。
     """
-    out = []
+    module = "Test_mMisc(UNO)"
     try:
-        sheet = book.doc.Sheets.getByName("TbCase")
+        sheet = book.doc.Sheets.getByName("MtCase")
     except Exception:  # noqa: BLE001
-        return [dict(kind="FAIL", module="Test_mUtil(UNO)", desc="TbCase シートが作られていない",
-                     got="(なし)", want="TbCase")]
+        return [dict(kind="FAIL", module=module, desc="MtCase シートが作られていない",
+                     got="(なし)", want="MtCase")]
 
-    def width(cell, side):
-        return getattr(sheet.getCellRangeByName(cell), side).LineWidth
+    def line(cell, side):
+        return getattr(sheet.getCellRangeByName(cell), side)
 
+    def has(cell, side):
+        return line(cell, side).LineWidth > 0
+
+    gray400 = 0x99A1AF
     checks = [
-        ("tb: 表の上端に外枠が引かれる", width("A1", "TopBorder") > 0, True),
-        ("tb: 表の下端に外枠が引かれる", width("A4", "BottomBorder") > 0, True),
-        ("tb: ヘッダー行の下端に罫線が引かれる", width("A1", "BottomBorder") > 0, True),
-        ("tb: 範囲外のセルには罫線を引かない", width("A6", "TopBorder") > 0, False),
+        # 外枠とヘッダーの下 (黒)
+        ("外枠: 上端", has("A1", "TopBorder"), True),
+        ("外枠: 下端", has("E8", "BottomBorder"), True),
+        ("外枠: 左端", has("A5", "LeftBorder"), True),
+        ("外枠: 右端", has("E5", "RightBorder"), True),
+        ("外枠は黒", line("A1", "TopBorder").Color, 0),
+        ("ヘッダーの下に線", has("C1", "BottomBorder"), True),
+        ("ヘッダーの下は黒", line("C1", "BottomBorder").Color, 0),
+        # 列の区切り (グレー)。余白の列 (B, D) の左には引かない
+        ("列の区切り: C の左に線", has("C5", "LeftBorder"), True),
+        ("列の区切り: E の左に線", has("E5", "LeftBorder"), True),
+        ("列の区切り: 余白の列 B の左には引かない", has("B5", "LeftBorder"), False),
+        ("列の区切り: 余白の列 D の左には引かない", has("D5", "LeftBorder"), False),
+        ("列の区切りはグレー (gray400)", line("C5", "LeftBorder").Color, gray400),
+        # 行の区切り (グレー)。最初に値のある列のまとまりの左端から右端まで
+        ("行の区切り: 担当だけ変わる行は E から", (has("D3", "TopBorder"), has("E3", "TopBorder")), (False, True)),
+        ("行の区切り: 課が変わる行は C から", (has("B4", "TopBorder"), has("C4", "TopBorder"), has("E4", "TopBorder")),
+         (False, True, True)),
+        ("行の区切り: 空の行には引かない", (has("A5", "TopBorder"), has("E5", "TopBorder")), (False, False)),
+        ("行の区切りはグレー (gray400)", line("E3", "TopBorder").Color, gray400),
+        # 範囲外
+        ("範囲外の罫線には触らない", has("A10", "TopBorder"), True),
+        ("範囲外に新しく罫線を引かない", has("F5", "LeftBorder") and not has("E5", "RightBorder"), False),
     ]
+    out = []
     for desc, got, want in checks:
-        out.append(dict(kind="PASS" if got == want else "FAIL", module="Test_mUtil(UNO)",
-                        desc=desc, got=str(got), want=str(want)))
+        out.append(dict(kind="PASS" if got == want else "FAIL", module=module,
+                        desc="mt: " + desc, got=str(got), want=str(want)))
     return out
 
 
@@ -147,7 +172,7 @@ def run(compile_only=False):
                                 got="(戻り値なし)", want="テスト結果"))
         else:
             results, summary = parse_report(report)
-            results += check_tb_borders(book)
+            results += check_mt_borders(book)
     else:
         results.append(dict(kind="PASS", module="(compile)", desc="全モジュールがコンパイルできた",
                             got="ok", want="ok"))

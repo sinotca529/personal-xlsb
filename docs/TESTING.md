@@ -120,7 +120,7 @@ ViewShell が作られず `Object variable not set (91)` になる。`--headless
 | 項目 | LibreOffice の挙動 |
 | --- | --- |
 | `Borders(...).LineStyle` の**読み出し** | 常に `1` (xlContinuous) を返す。線種の検証には使えない |
-| 罫線の**書き込み** | `xlDash` や Union 範囲への一括適用が反映されないことがある |
+| 罫線の**書き込み** | `xlDash` が反映されないことがある。複数の領域からなる範囲 (Union) に一度に引くと、最初の領域にしか引かれない (`mt` は、どこに引くかを `TableSeparators` のアドレスで確かめる) |
 | `Application.StatusBar` の**読み出し** | 常に `False`。メッセージの検証には使えない |
 | `Shape` 系 (`BuildFreeform` など) | 未検証。`mPolygon` / `mLlp` のテストは未整備 |
 | `step` / `base` などの識別子 | VBA では合法、LibreOffice では壊れる |
@@ -140,7 +140,7 @@ ViewShell が作られず `Object variable not set (91)` になる。`--headless
 | `LenB(StrConv(s, vbFromUnicode))` | Excel と結果が違う。全角を2文字ぶんと数える列幅の揃え (`md`) は検証できない |
 
 そのため、罫線の検証は VBA からではなく **Python 側の UNO API**
-(`Cell.TopBorder.LineWidth` など) で行っている (`tests/run.py` の `check_tb_borders`)。
+(`Cell.TopBorder.LineWidth` など) で行っている (`tests/run.py` の `check_mt_borders`)。
 
 **このテストが担保するのは主に「そもそも動くか」**である。
 構文エラー、タイプミス、未定義の変数・手続き、引数の食い違い、境界条件での実行時エラー —
