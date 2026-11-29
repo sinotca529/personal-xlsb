@@ -41,6 +41,17 @@ Public Sub Run()
     TestLib.Eq "文字列が混じる列は右寄せにしない", Squash(mMarkdown.MarkdownTable(ws.Range("H1:H3"))), _
                "|n|" & vbCrLf & "|-|" & vbCrLf & "|1|" & vbCrLf & "|x|" & vbCrLf
 
+    ' ---- 空の列は飛ばす (Excel 方眼紙) ----
+    ws.Range("J1").Value = "名前"
+    ws.Range("L1").Value = "値"
+    ws.Range("J2").Value = "x"
+    ws.Range("L2").Value = 1
+    Dim nCols As Long
+    got = mMarkdown.MarkdownTable(ws.Range("J1:M2"), nCols)
+    TestLib.Eq "空の列 (K・M) を飛ばす", Squash(got), "|名前|値|" & vbCrLf & "|-|-:|" & vbCrLf & "|x|1|" & vbCrLf
+    TestLib.Eq "残した列の数を返す", nCols, 2
+    TestLib.Eq "すべての列が空なら空文字列", mMarkdown.MarkdownTable(ws.Range("K1:K2")), ""
+
     ' ---- コマンド全体: 選択範囲をクリップボードへ ----
     mClipboard.Reset
     ws.Range("A1:B3").Select

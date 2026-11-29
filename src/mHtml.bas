@@ -20,7 +20,8 @@ Option Explicit
 '       上付き・下付き) は <span> にする。対象は数式でない文字列のセルだけ。
 '     - 結合セルは colspan / rowspan にする。
 '     - 列幅・行の高さを pt 単位で指定する。
-'     - 非表示の行・列は出力しない。
+'     - 非表示の行・列と、どのセルも空の列は出力しない (Excel 方眼紙では値のない列が
+'       挟まるため)。結合セルの colspan は、出力する列だけで数える。
 '
 ' NOTES
 '     - 列全体などを選択した場合は、使用範囲 (UsedRange) と重なる部分だけを対象にする。
@@ -56,7 +57,7 @@ Public Sub html()
     Dim nShownRows As Long, nShownCols As Long
     src = TableHtml(rng, nShownRows, nShownCols)
     If Len(src) = 0 Then
-        Application.StatusBar = "[html] All rows or columns in the selection are hidden."
+        Application.StatusBar = "[html] All rows or columns in the selection are hidden or empty."
         Exit Sub
     End If
 
@@ -72,7 +73,7 @@ FINALLY:
 End Sub
 
 ' rng を HTML の <table> にしたソース。表示されている行・列の数を nShownRows / nShownCols に返す。
-' 行か列がすべて非表示なら空文字列
+' 行がすべて非表示か、列がすべて非表示か空なら空文字列
 Public Function TableHtml(ByVal rng As Range, _
                           Optional ByRef nShownRows As Long, Optional ByRef nShownCols As Long) As String
     Dim nRows As Long, nCols As Long
@@ -89,6 +90,7 @@ Public Function TableHtml(ByVal rng As Range, _
     Next r
     For c = 1 To nCols
         colShown(c) = Not rng.Columns(c).EntireColumn.Hidden
+        If colShown(c) Then colShown(c) = ColumnHasText(rng, c)
     Next c
 
     Dim lines As Collection: Set lines = New Collection
@@ -122,6 +124,25 @@ Public Function TableHtml(ByVal rng As Range, _
 
     If nShownRows = 0 Or nShownCols = 0 Then Exit Function
     TableHtml = JoinLines(lines)
+End Function
+
+' rng の c 列目に、表示上の文字列が空でないセルがあるか。結合セルは、rng に入っている部分の
+' 先頭のセルだけが値 (左上のセルの値。rng の外にあることもある) を持つとして数える
+Private Function ColumnHasText(ByVal rng As Range, ByVal c As Long) As Boolean
+    Dim r As Long
+    Dim cell As Range, area As Range
+
+    For r = 1 To rng.Rows.Count
+        Set cell = rng.Cells(r, c)
+        If cell.MergeCells Then
+            Set area = Application.Intersect(cell.MergeArea, rng)
+            If area.Cells(1, 1).Address = cell.Address Then
+                If Len(mMarkdown.CellText(cell.MergeArea.Cells(1, 1))) > 0 Then ColumnHasText = True: Exit Function
+            End If
+        ElseIf Len(mMarkdown.CellText(cell)) > 0 Then
+            ColumnHasText = True: Exit Function
+        End If
+    Next r
 End Function
 
 ' rng 内の (r, c) から始まる <td>。結合セルなら範囲内のセルを covered にする

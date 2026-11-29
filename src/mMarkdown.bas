@@ -13,6 +13,7 @@ Option Explicit
 '
 '     - セルの値は画面の表示どおりの文字列 (日付・桁区切りなどの書式を反映) を使う。
 '     - セル内の | は \| に、改行は <br> に置き換える。
+'     - どのセルも空の列は飛ばす (Excel 方眼紙では値のない列が挟まるため)。
 '     - 見出しを除く空でないセルがすべて数値の列は、右寄せ (---:) にする。
 '     - テキストのままでも読みやすいよう、全角を2文字ぶんとして列幅を揃える。
 '
@@ -42,8 +43,16 @@ Public Sub md()
         Exit Sub
     End If
 
-    If mClipboard.SetClipboardText(MarkdownTable(rng)) Then
-        Application.StatusBar = "[md] Copied a " & rng.Rows.Count & "x" & rng.Columns.Count & " table."
+    Dim text As String
+    Dim nCols As Long
+    text = MarkdownTable(rng, nCols)
+    If Len(text) = 0 Then
+        Application.StatusBar = "[md] The selection has no values."
+        Exit Sub
+    End If
+
+    If mClipboard.SetClipboardText(text) Then
+        Application.StatusBar = "[md] Copied a " & rng.Rows.Count & "x" & nCols & " table."
     Else
         Application.StatusBar = "[md] Failed to write to the clipboard."
     End If
@@ -53,33 +62,52 @@ FINALLY:
     Application.StatusBar = "[md] E" & Err.Number & ": " & Err.Description
 End Sub
 
-' rng を Markdown の表にした文字列 (各行の末尾は CRLF)
-Public Function MarkdownTable(ByVal rng As Range) As String
+' rng を Markdown の表にした文字列 (各行の末尾は CRLF)。どのセルも空の列は飛ばし、
+' 残した列の数を nCols に返す。すべての列が空なら空文字列
+Public Function MarkdownTable(ByVal rng As Range, Optional ByRef nCols As Long) As String
+    Dim all_() As String
+    Dim keep() As Long ' 残す列 (rng 内の列番号)
     Dim cells_() As String
     Dim widths() As Long
     Dim rightAlign() As Boolean
-    Dim nRows As Long, nCols As Long
-    Dim r As Long, c As Long
+    Dim nRows As Long, nAll As Long
+    Dim r As Long, c As Long, k As Long
     Dim lines() As String
 
     nRows = rng.Rows.Count
-    nCols = rng.Columns.Count
+    nAll = rng.Columns.Count
+    ReDim all_(1 To nRows, 1 To nAll)
+    ReDim keep(1 To nAll)
+
+    ' セルの文字列を読み、文字のある列だけを残す
+    nCols = 0
+    For c = 1 To nAll
+        k = 0
+        For r = 1 To nRows
+            all_(r, c) = EscapeCell(CellText(rng.Cells(r, c)))
+            If Len(all_(r, c)) > 0 Then k = 1
+        Next r
+        If k > 0 Then nCols = nCols + 1: keep(nCols) = c
+    Next c
+    If nCols = 0 Then Exit Function
+
     ReDim cells_(1 To nRows, 1 To nCols)
     ReDim widths(1 To nCols)
     ReDim rightAlign(1 To nCols)
 
-    ' セルの文字列・列幅・右寄せの判定
-    For c = 1 To nCols
-        rightAlign(c) = (nRows > 1)
+    ' 列幅・右寄せの判定
+    For k = 1 To nCols
+        c = keep(k)
+        rightAlign(k) = (nRows > 1)
         For r = 1 To nRows
-            cells_(r, c) = EscapeCell(CellText(rng.Cells(r, c)))
-            If DisplayWidth(cells_(r, c)) > widths(c) Then widths(c) = DisplayWidth(cells_(r, c))
-            If r > 1 And Len(cells_(r, c)) > 0 Then
-                If Not IsNumericValue(rng.Cells(r, c).Value2) Then rightAlign(c) = False
+            cells_(r, k) = all_(r, c)
+            If DisplayWidth(cells_(r, k)) > widths(k) Then widths(k) = DisplayWidth(cells_(r, k))
+            If r > 1 And Len(cells_(r, k)) > 0 Then
+                If Not IsNumericValue(rng.Cells(r, c).Value2) Then rightAlign(k) = False
             End If
         Next r
-        If widths(c) < 3 Then widths(c) = 3 ' 区切り行の --- が収まる幅
-    Next c
+        If widths(k) < 3 Then widths(k) = 3 ' 区切り行の --- が収まる幅
+    Next k
 
     ' 見出し行・区切り行・データ行
     ReDim lines(0 To nRows)
