@@ -91,13 +91,14 @@ Public Sub Run()
     h = mHtml.TableHtml(ws.Range("F4:G4"), nR, nC)
     TestLib.IsTrue "はみ出した結合セルの値を出す", InStr(h, ">outside</td>") > 0
     TestLib.Eq "はみ出した結合セルに colspan を付けない", CountOf(h, "colspan"), 0
-    TestLib.Eq "はみ出した結合セルの範囲の列数", nC, 2
+    TestLib.Eq "はみ出した結合セルの範囲の列数 (空の G 列は飛ばす)", nC, 1
 
     ' ---- 非表示の行・列 ----
     ws.Range("A8").Value = "r1"
     ws.Range("A9").Value = "hiddenrow"
     ws.Range("A10").Value = "r3"
     ws.Range("B8").Value = "hiddencol"
+    ws.Range("C8").Value = "c"
     ws.Rows(9).Hidden = True
     ws.Columns(2).Hidden = True
     h = mHtml.TableHtml(ws.Range("A8:C10"), nR, nC)
@@ -108,6 +109,27 @@ Public Sub Run()
     TestLib.Eq "すべて非表示なら空文字列", mHtml.TableHtml(ws.Range("A9:C9")), ""
     ws.Rows(9).Hidden = False
     ws.Columns(2).Hidden = False
+
+    ' ---- 空の列は飛ばす (Excel 方眼紙) ----
+    ws.Range("A14").Value = "名前"
+    ws.Range("C14").Value = "値"
+    ws.Range("A15").Value = "x"
+    ws.Range("C15").Value = 1
+    ws.Range("B14").Interior.Color = RGB(200, 200, 200) ' 書式だけの列も飛ばす
+    h = mHtml.TableHtml(ws.Range("A14:D15"), nR, nC)
+    TestLib.Eq "空の列 (B・D) を数えない", nC, 2
+    TestLib.Eq "空の列の <col> を出さない", CountOf(h, "<col "), 2
+    TestLib.Eq "空の列の <td> を出さない", CountOf(h, "<td"), 4
+    TestLib.Eq "すべての列が空なら空文字列", mHtml.TableHtml(ws.Range("B14:B15")), ""
+
+    ' 結合セル: 値のない列は飛ばし、colspan は残った列だけで数える
+    ws.Range("F14").Value = "結合"
+    ws.Range("F14:H14").Merge
+    ws.Range("F15").Value = "a"
+    ws.Range("H15").Value = "b"
+    h = mHtml.TableHtml(ws.Range("F14:H15"), nR, nC)
+    TestLib.Eq "結合だけの空の列 (G) を飛ばす", nC, 2
+    TestLib.IsTrue "colspan は残った列だけで数える", InStr(TdOf(h, "結合"), " colspan=""2""") > 0
 
     ' ---- 列幅・行の高さ ----
     ws.Range("A12").Value = "size"
