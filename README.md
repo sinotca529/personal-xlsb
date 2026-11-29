@@ -15,7 +15,7 @@ uv run build.py
 
 ## 使い方
 
-`Ctrl+L` でランチャー ([参考](https://zenn.dev/sinotca/articles/6bf254d056af28)) を開き、「マクロ名 引数...」を入力して `Enter` で実行する (例: `bg amber500`, `tb 2`)。
+`Ctrl+L` でランチャー ([参考](https://zenn.dev/sinotca/articles/6bf254d056af28)) を開き、「マクロ名 引数...」を入力して `Enter` で実行する (例: `bg amber500`, `mt 2`)。
 
 - 入力中は補完候補と説明を表示する。`Tab` / `Shift+Tab` / 上下キーで選択、`Esc` で閉じる。
 - 引数は空白区切り。`"..."` で囲むと空白を含められる (例: `fg red "a b" c`)。
@@ -30,8 +30,7 @@ uv run build.py
 | `bg` / `fg` / `bo`                  | 塗り色 / 文字色 / 図形の枠線色を取得・コピー・貼り付け・設定                                      | [`mColor.bas`](src/mColor.bas)       |
 | `ln`                                | 図形の線の書式 (太さ・種類・色・矢印) を取得・設定・コピー・貼り付け                              | [`mLine.bas`](src/mLine.bas)         |
 | `llp`                               | 軽量リンク画像の挿入・更新・移行・整理 ([参考](https://zenn.dev/sinotca/articles/18638886a004d4)) | [`mLlp.bas`](src/mLlp.bas)           |
-| `mg` / `mt`                         | Excel 方眼紙の作成 / テーブル風の罫線                                                             | [`mMisc.bas`](src/mMisc.bas)         |
-| `tb`                                | 表の罫線                                                                                          | [`mUtil.bas`](src/mUtil.bas)         |
+| `mg` / `mt`                         | Excel 方眼紙の作成 / 選択範囲を表とみなして罫線を引き直す                                         | [`mMisc.bas`](src/mMisc.bas)         |
 | `db`                                | 選択範囲の各セルから指定辺の罫線を消す                                                            | [`mBorder.bas`](src/mBorder.bas)     |
 | `ditto`                             | すぐ上のセルと同じ値のセルの文字色をグレーにする (同じ値を並べた表を見やすく)                     | [`mDitto.bas`](src/mDitto.bas)       |
 | `fmt` / `pbp`                       | 全シートの表示をリセット / 改ページプレビューに                                                   | [`mView.bas`](src/mView.bas)         |
