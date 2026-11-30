@@ -80,17 +80,27 @@ Public Function TableHtml(ByVal rng As Range, _
     Dim r As Long, c As Long
     Dim rowShown() As Boolean, colShown() As Boolean
     Dim covered() As Boolean ' 出力済みの結合セルに含まれる
+    Dim texts() As String    ' 各セルの表示文字列 (結合セルは、rng に入っている部分の先頭のセルだけが持つ)
     nRows = rng.Rows.Count
     nCols = rng.Columns.Count
     ReDim rowShown(1 To nRows)
     ReDim colShown(1 To nCols)
     ReDim covered(1 To nRows, 1 To nCols)
+    ReDim texts(1 To nRows, 1 To nCols)
     For r = 1 To nRows
         rowShown(r) = Not rng.Rows(r).EntireRow.Hidden
     Next r
+
+    ' 表示文字列は1回だけ読み、空の列の判定と <td> の中身の両方に使う。非表示の列も読む
+    ' (非表示の列から始まる結合セルは、表示される列の <td> にその値を出すため)
+    Dim hasText As Boolean
     For c = 1 To nCols
-        colShown(c) = Not rng.Columns(c).EntireColumn.Hidden
-        If colShown(c) Then colShown(c) = ColumnHasText(rng, c)
+        hasText = False
+        For r = 1 To nRows
+            texts(r, c) = AttributedText(rng, r, c)
+            If Len(texts(r, c)) > 0 Then hasText = True
+        Next r
+        colShown(c) = hasText And Not rng.Columns(c).EntireColumn.Hidden
     Next c
 
     Dim lines As Collection: Set lines = New Collection
@@ -114,7 +124,7 @@ Public Function TableHtml(ByVal rng As Range, _
             tr = "<tr style=""height:" & Pt(rng.Rows(r).Height) & """>"
             For c = 1 To nCols
                 If colShown(c) And Not covered(r, c) Then
-                    tr = tr & CellHtml(rng, r, c, rowShown, colShown, covered)
+                    tr = tr & CellHtml(rng, r, c, rowShown, colShown, covered, texts)
                 End If
             Next c
             lines.Add tr & "</tr>"
@@ -126,29 +136,24 @@ Public Function TableHtml(ByVal rng As Range, _
     TableHtml = JoinLines(lines)
 End Function
 
-' rng の c 列目に、表示上の文字列が空でないセルがあるか。結合セルは、rng に入っている部分の
-' 先頭のセルだけが値 (左上のセルの値。rng の外にあることもある) を持つとして数える
-Private Function ColumnHasText(ByVal rng As Range, ByVal c As Long) As Boolean
-    Dim r As Long
+' rng の (r, c) のセルが持つ表示文字列。結合セルは、rng に入っている部分の先頭のセルだけが
+' 値 (左上のセルの値。rng の外にあることもある) を持ち、ほかは空文字列
+Private Function AttributedText(ByVal rng As Range, ByVal r As Long, ByVal c As Long) As String
     Dim cell As Range, area As Range
 
-    For r = 1 To rng.Rows.Count
-        Set cell = rng.Cells(r, c)
-        If cell.MergeCells Then
-            Set area = Application.Intersect(cell.MergeArea, rng)
-            If area.Cells(1, 1).Address = cell.Address Then
-                If Len(mMarkdown.CellText(cell.MergeArea.Cells(1, 1))) > 0 Then ColumnHasText = True: Exit Function
-            End If
-        ElseIf Len(mMarkdown.CellText(cell)) > 0 Then
-            ColumnHasText = True: Exit Function
-        End If
-    Next r
+    Set cell = rng.Cells(r, c)
+    If cell.MergeCells Then
+        Set area = Application.Intersect(cell.MergeArea, rng)
+        If area.Cells(1, 1).Address = cell.Address Then AttributedText = mMarkdown.CellText(cell.MergeArea.Cells(1, 1))
+    Else
+        AttributedText = mMarkdown.CellText(cell)
+    End If
 End Function
 
 ' rng 内の (r, c) から始まる <td>。結合セルなら範囲内のセルを covered にする
 Private Function CellHtml(ByVal rng As Range, ByVal r As Long, ByVal c As Long, _
                           ByRef rowShown() As Boolean, ByRef colShown() As Boolean, _
-                          ByRef covered() As Boolean) As String
+                          ByRef covered() As Boolean, ByRef texts() As String) As String
     Dim cell As Range, area As Range
     Dim r0 As Long, c0 As Long, r1 As Long, c1 As Long
     Dim i As Long, j As Long
@@ -186,7 +191,7 @@ Private Function CellHtml(ByVal rng As Range, ByVal r As Long, ByVal c As Long, 
     Dim content As String
     Set owner = area.Cells(1, 1).MergeArea.Cells(1, 1)
     content = RichTextHtml(owner)
-    If Len(content) = 0 Then content = EscapeHtml(mMarkdown.CellText(owner))
+    If Len(content) = 0 Then content = EscapeHtml(texts(r0, c0)) ' (r0, c0) は結合範囲の rng 内の先頭のセル
     CellHtml = "<td" & attrs & ">" & content & "</td>"
 End Function
 
@@ -198,11 +203,16 @@ Private Function CellStyle(ByVal area As Range) As String
     Set cell = area.Cells(1, 1).MergeArea.Cells(1, 1)
     Set df = ShownFormat(cell)
 
-    ' 罫線は範囲の外周にあるセルから取る
-    s = s & BorderCss("border-top", ShownFormat(area.Cells(1, 1)).Borders(xlEdgeTop))
-    s = s & BorderCss("border-bottom", ShownFormat(area.Cells(area.Rows.Count, 1)).Borders(xlEdgeBottom))
-    s = s & BorderCss("border-left", ShownFormat(area.Cells(1, 1)).Borders(xlEdgeLeft))
-    s = s & BorderCss("border-right", ShownFormat(area.Cells(1, area.Columns.Count)).Borders(xlEdgeRight))
+    ' 罫線は範囲の外周にあるセルから取る。書式の取得は重いので、同じセルの分は使い回す
+    ' (結合していないセルは、4 辺とも df と同じセル)
+    Dim topLeft As Object, bottomLeft As Object, topRight As Object
+    If area.Cells(1, 1).Address = cell.Address Then Set topLeft = df Else Set topLeft = ShownFormat(area.Cells(1, 1))
+    If area.Rows.Count = 1 Then Set bottomLeft = topLeft Else Set bottomLeft = ShownFormat(area.Cells(area.Rows.Count, 1))
+    If area.Columns.Count = 1 Then Set topRight = topLeft Else Set topRight = ShownFormat(area.Cells(1, area.Columns.Count))
+    s = s & BorderCss("border-top", topLeft.Borders(xlEdgeTop))
+    s = s & BorderCss("border-bottom", bottomLeft.Borders(xlEdgeBottom))
+    s = s & BorderCss("border-left", topLeft.Borders(xlEdgeLeft))
+    s = s & BorderCss("border-right", topRight.Borders(xlEdgeRight))
 
     ' 塗りの有無は ColorIndex で見る (LibreOffice の Pattern は塗りがあっても xlPatternNone)
     If df.Interior.ColorIndex <> xlColorIndexNone Then
