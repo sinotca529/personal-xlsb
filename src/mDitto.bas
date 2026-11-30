@@ -53,40 +53,83 @@ FINALLY:
     Application.StatusBar = "[ditto] E" & Err.Number & ": " & Err.Description
 End Sub
 
-' rng に ditto の色付けをする。グレーにしたセルと自動に戻したセルの数を返す
+' rng に ditto の色付けをする。グレーにしたセルと自動に戻したセルの数を返す。
+' Excel の書式の書き込みは重いので、セルを読んで判定したあと、グレーにするセルと自動に
+' 戻すセルを列ごとの縦の連続範囲にまとめ、最後にそれぞれ1回で書き込む
 Public Sub ApplyDitto(ByVal rng As Range, Optional ByRef grayed As Long, Optional ByRef restored As Long)
     Dim gray As Long
-    Dim c As Long, r As Long
+    Dim nRows As Long, c As Long, r As Long
+    Dim rowHidden() As Boolean
     Dim cell As Range
     Dim text As String, above As String
     Dim hasAbove As Boolean
+    Dim toGray As Range, toRestore As Range
+    Dim grayRun As Long, restoreRun As Long ' 続いている範囲の開始行 (0 = なし)
 
     If Not mColorUtil.TryParseHexColor(mPalette.LookupHex("gray", "400"), gray) Then Exit Sub
     grayed = 0
     restored = 0
 
+    nRows = rng.Rows.Count
+    ReDim rowHidden(1 To nRows)
+    For r = 1 To nRows
+        rowHidden(r) = rng.Rows(r).EntireRow.Hidden
+    Next r
+
     For c = 1 To rng.Columns.Count
         hasAbove = False
-        For r = 1 To rng.Rows.Count
-            Set cell = rng.Cells(r, c)
-            If Not cell.EntireRow.Hidden Then
+        grayRun = 0
+        restoreRun = 0
+        For r = 1 To nRows
+            If rowHidden(r) Then
+                ' 非表示の行は飛ばす (色も変えないので、続いている範囲はここで切る)
+                AddRun toGray, rng, c, grayRun, r - 1
+                AddRun toRestore, rng, c, restoreRun, r - 1
+            Else
+                Set cell = rng.Cells(r, c)
                 If cell.MergeCells Then
                     hasAbove = False
+                    AddRun toGray, rng, c, grayRun, r - 1
+                    AddRun toRestore, rng, c, restoreRun, r - 1
                 Else
                     text = mMarkdown.CellText(cell)
                     If hasAbove And Len(text) > 0 And text = above Then
-                        If FontColorIs(cell, gray) = False Then cell.Font.Color = gray
+                        If grayRun = 0 Then grayRun = r
+                        AddRun toRestore, rng, c, restoreRun, r - 1
                         grayed = grayed + 1
                     ElseIf FontColorIs(cell, gray) Then
-                        cell.Font.ColorIndex = xlColorIndexAutomatic
+                        If restoreRun = 0 Then restoreRun = r
+                        AddRun toGray, rng, c, grayRun, r - 1
                         restored = restored + 1
+                    Else
+                        AddRun toGray, rng, c, grayRun, r - 1
+                        AddRun toRestore, rng, c, restoreRun, r - 1
                     End If
                     above = text
                     hasAbove = (Len(text) > 0)
                 End If
             End If
         Next r
+        AddRun toGray, rng, c, grayRun, nRows
+        AddRun toRestore, rng, c, restoreRun, nRows
     Next c
+
+    If Not toGray Is Nothing Then toGray.Font.Color = gray
+    If Not toRestore Is Nothing Then toRestore.Font.ColorIndex = xlColorIndexAutomatic
+End Sub
+
+' 続いている範囲 (rng の c 列目の runStart 行目から lastRow 行目) を acc に足して閉じる。
+' runStart が 0 (続いている範囲がない) なら何もしない
+Private Sub AddRun(ByRef acc As Range, ByVal rng As Range, ByVal c As Long, ByRef runStart As Long, ByVal lastRow As Long)
+    Dim part As Range
+    If runStart = 0 Then Exit Sub
+    Set part = rng.Cells(runStart, c).Resize(lastRow - runStart + 1, 1)
+    If acc Is Nothing Then
+        Set acc = part
+    Else
+        Set acc = Union(acc, part)
+    End If
+    runStart = 0
 End Sub
 
 ' セル全体の文字色が clr か (セル内で色が混在していれば False)

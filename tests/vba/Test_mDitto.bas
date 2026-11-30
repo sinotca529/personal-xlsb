@@ -57,6 +57,15 @@ Public Sub Run()
     TestLib.IsTrue "非表示の行を飛ばして、上の表示されている行と比べる", IsGray(ws.Range("F3"), gray)
     ws.Rows(2).Hidden = False
 
+    ' 非表示の行がグレーの範囲の途中にあっても、その行のセルの色は変えない
+    ws.Range("Q1").Value = "w": ws.Range("Q2").Value = "w"
+    ws.Range("Q3").Value = "w": ws.Range("Q4").Value = "w"
+    ws.Rows(3).Hidden = True
+    mDitto.ApplyDitto ws.Range("Q1:Q4")
+    TestLib.IsTrue "非表示の行の前後はグレー", IsGray(ws.Range("Q2"), gray) And IsGray(ws.Range("Q4"), gray)
+    TestLib.IsFalse "非表示の行のセルは色を変えない", IsGray(ws.Range("Q3"), gray)
+    ws.Rows(3).Hidden = False
+
     ' ---- 結合セル ----
     ws.Range("G1").Value = "m"
     ws.Range("G1:H1").Merge

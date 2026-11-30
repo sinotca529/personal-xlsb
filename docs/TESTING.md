@@ -132,6 +132,7 @@ ViewShell が作られず `Object variable not set (91)` になる。`--headless
 | --- | --- |
 | `Borders(...).LineStyle` の**読み出し** | 常に `1` (xlContinuous) を返す。線種の検証には使えない |
 | 罫線の**書き込み** | `xlDash` が反映されないことがある。複数の領域からなる範囲 (Union) に一度に引くと、最初の領域にしか引かれない (`mt` は、どこに引くかを `TableSeparators` のアドレスで確かめる) |
+| 罫線を**消す** (`Borders(...).LineStyle = xlNone`) | 効かない (罫線が残る)。`db` や `mt` の最初の消去は検証できないので、どの罫線を消すか (`BordersToClear`) を確かめる |
 | `Application.StatusBar` の**読み出し** | 常に `False`。メッセージの検証には使えない |
 | `Shape` 系 (`BuildFreeform` など) | 未検証。`mPolygon` / `mLlp` のテストは未整備 |
 | `step` / `base` などの識別子 | VBA では合法、LibreOffice では壊れる |

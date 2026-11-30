@@ -131,6 +131,16 @@ Public Sub Run()
     TestLib.Eq "結合だけの空の列 (G) を飛ばす", nC, 2
     TestLib.IsTrue "colspan は残った列だけで数える", InStr(TdOf(h, "結合"), " colspan=""2""") > 0
 
+    ' 非表示の列から始まる結合セルも、表示される列に値を出す
+    ws.Range("J14").Value = "隠れた左上"
+    ws.Range("J14:L14").Merge
+    ws.Range("J15").Value = "p": ws.Range("K15").Value = "q": ws.Range("L15").Value = "r"
+    ws.Columns("J").Hidden = True
+    h = mHtml.TableHtml(ws.Range("J14:L15"), nR, nC)
+    TestLib.IsTrue "非表示の列から始まる結合セルの値を出す", InStr(h, ">隠れた左上</td>") > 0
+    TestLib.IsTrue "その結合セルの colspan は表示される列だけで数える", InStr(TdOf(h, "隠れた左上"), " colspan=""2""") > 0
+    ws.Columns("J").Hidden = False
+
     ' ---- 列幅・行の高さ ----
     ws.Range("A12").Value = "size"
     ws.Rows(12).RowHeight = 30
