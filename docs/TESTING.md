@@ -108,7 +108,18 @@ ViewShell が作られず `Object variable not set (91)` になる。`--headless
 | `Declare PtrSafe` (`#If VBA7` などで分岐させても不可) | テストでは偽物に差し替えるので問題にならない。本物の構文確認のときだけ、ランナーが `PtrSafe` を取り除く (`tests/harness/source.py`)。`Declare` と `LongPtr` はそのまま通る。64bit 版 Excel では `PtrSafe` がないと動かないので、`src/` からは消さない |
 | 戻り値が `Byte()` の `Function` | `src/` 側で `ByRef data() As Byte` の引数で受け渡す (`mClipboard.BuildCfHtml`) |
 
-### 5. 結果の文字列に改行やタブを含めてよい
+### 5. VBA の予約された名前は LibreOffice では通ってしまう
+
+`Len` / `LenB` / `Int` / `Date` / `String` などは VBA の言語仕様 (MS-VBAL 3.3.5.2) で予約された
+名前で、変数・定数・引数の名前に使うと Excel では宣言の行が構文エラーになる。大文字・小文字は
+区別されないので、`lenB` のような名前も同じ。LibreOffice の Basic はこれを受け付けるため、
+コンパイル確認やテストでは見つからない (`ff` の並べ替えの関数の引数 `lenB` で実際に起きた)。
+
+そのため、ランナーは `tests/harness/reserved.py` でソースを読み、宣言に予約された名前を
+使っていないかを静的に調べる。名前の一覧は仕様の主なものを取っただけなので、足りない名前が
+見つかったら `RESERVED_NAMES` に足す。
+
+### 6. 結果の文字列に改行やタブを含めてよい
 
 `TestLib` は結果を 1 件 1 行のタブ区切りで Python 側に渡す。改行・タブ・`\` は
 `\n` `\t` `\\` などに置き換えて渡すので、`TestLib.Eq` に複数行の文字列をそのまま渡せる。
