@@ -20,7 +20,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from harness import lo, source  # noqa: E402
+from harness import lo, reserved, source  # noqa: E402
 
 VBA_DIR = HERE / "vba"
 # ハングしたらテスト失敗として扱うための上限 (LibreOffice が
@@ -180,8 +180,27 @@ def run(compile_only=False):
     book.close()
     # テストの後に行う (別のドキュメントを開くと ActiveWorkbook が変わるため)
     results += check_real_win32(office)
+    results += check_reserved_names()
     office.stop()
     return results
+
+
+def check_reserved_names():
+    """VBA の予約された名前 (LenB など) を変数・定数・引数の名前に使っていないか。
+
+    Excel では宣言の行が構文エラーになるが、LibreOffice は受け付けてしまうので静的に調べる。
+    """
+    module = "VBA の予約された名前"
+    paths = [p for p in sorted(source.SRC_DIR.iterdir()) if p.suffix.lower() in (".bas", ".cls", ".frm")]
+    paths += sorted(VBA_DIR.glob("*.bas")) + sorted(source.FAKES_DIR.glob("*.bas"))
+    found = reserved.find_reserved(paths)
+    if not found:
+        return [dict(kind="PASS", module=module, desc="変数・定数・引数の名前に使っていない",
+                     got="ok", want="ok")]
+    return [dict(kind="FAIL", module=module,
+                 desc="{}:{} の {!r} は予約された名前".format(path.relative_to(source.REPO_ROOT), n, name),
+                 got=name, want="別の名前")
+            for path, n, name in found]
 
 
 def check_real_win32(office):
