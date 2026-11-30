@@ -96,7 +96,7 @@ Public Function RankSheets(ByVal wb As Workbook, ByVal query As String) As Colle
                 ' 安定な挿入ソート (点数の高い順、同点なら名前の短い順、それも同じならタブ順)
                 pos = result.Count + 1
                 For i = 1 To result.Count
-                    If RanksBefore(score, Len(sht.Name), scores(i), Len(result(i).Name)) Then pos = i: Exit For
+                    If Better(score, Len(sht.Name), scores(i), Len(result(i).Name)) Then pos = i: Exit For
                 Next i
                 If pos > result.Count Then
                     result.Add sht
@@ -164,10 +164,10 @@ Private Function Normalize(ByVal s As String) As String
     Normalize = LCase$(StrConv(s, vbNarrow))
 End Function
 
-Private Function RanksBefore(ByVal scoreA As Long, ByVal lengthA As Long, ByVal scoreB As Long, ByVal lengthB As Long) As Boolean
+Private Function Better(ByVal scoreA As Long, ByVal lengthA As Long, ByVal scoreB As Long, ByVal lengthB As Long) As Boolean
     If scoreA <> scoreB Then
-        RanksBefore = scoreA > scoreB
+        Better = scoreA > scoreB
     Else
-        RanksBefore = lengthA < lengthB
+        Better = lengthA < lengthB
     End If
 End Function
