@@ -164,10 +164,10 @@ Private Function Normalize(ByVal s As String) As String
     Normalize = LCase$(StrConv(s, vbNarrow))
 End Function
 
-Private Function RanksBefore(ByVal scoreA As Long, ByVal lenA As Long, ByVal scoreB As Long, ByVal lenB As Long) As Boolean
+Private Function RanksBefore(ByVal scoreA As Long, ByVal lengthA As Long, ByVal scoreB As Long, ByVal lengthB As Long) As Boolean
     If scoreA <> scoreB Then
         RanksBefore = scoreA > scoreB
     Else
-        RanksBefore = lenA < lenB
+        RanksBefore = lengthA < lengthB
     End If
 End Function
